@@ -1,1 +1,2 @@
 eddcf6d13c2a00c7ac5cc5f49fef5289765cbca311d4e553d1849e7ada0e7e13  ZeroTide-v0.1.0-Windows-x64-Source.zip
+2c126a5d49303a3414d68dc02887e81451d7deda043bda5ac8ddb7e2fdc71247  ZeroTide-v0.2.0-Windows-x64.zip
