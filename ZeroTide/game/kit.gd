@@ -2,6 +2,7 @@ extends RefCounted
 
 var shapes := {}
 var palette := {}
+var forms := {}
 var groups := {}
 var level: Node3D
 var solid: StaticBody3D
@@ -14,8 +15,8 @@ func _init(parent):
 	level.add_child(solid)
 	shapes.box = BoxMesh.new()
 	var ball = SphereMesh.new()
-	ball.radial_segments = 16
-	ball.rings = 9
+	ball.radial_segments = 24
+	ball.rings = 14
 	shapes.orb = ball
 	for kind in ["post", "cone", "taper", "oct", "spire"]:
 		var shape = CylinderMesh.new()
@@ -54,7 +55,13 @@ func _init(parent):
 		["coal", "282932", "linen", 1.4],
 		["red", "962f3a", "linen", 1.3],
 		["amber", "f28a3c", "linen", 1.5],
-		["sea", "276165", "linen", 1.1]
+		["sea", "276165", "linen", 1.1],
+		["track", "171c25", "linen", 2.4],
+		["flint", "ff7320", "linen", 2.4],
+		["pearl", "fffaf6", "linen", 2.1],
+		["obsidian", "181422", "linen", 2.1],
+		["iris", "6e58a0", "linen", 1.6],
+		["violet", "472956", "linen", 1.5]
 	]:
 		var mat = pigment(data[0], data[1])
 		mat.albedo_texture = load("res://art/" + data[2] + "_color.png")
@@ -62,7 +69,13 @@ func _init(parent):
 		mat.normal_texture = load("res://art/" + data[2] + "_normal.png")
 		mat.roughness_texture = load("res://art/" + data[2] + "_rough.png")
 		mat.roughness = .92
-		mat.normal_scale = .36 if data[2] == "linen" else .85
+		mat.normal_scale = .55 if data[2] == "linen" else .85
+		if data[2] == "linen":
+			mat.roughness = 1.
+			mat.metallic_specular = .22
+			mat.rim_enabled = true
+			mat.rim = .13
+			mat.rim_tint = .86
 		mat.uv1_triplanar = true
 		mat.uv1_world_triplanar = data[2] != "linen"
 		mat.uv1_scale = Vector3.ONE * data[3]
@@ -97,6 +110,30 @@ func _init(parent):
 	pigment("danger", "ff482a", .1, .4, 2.4)
 	palette.glass.roughness = .22
 	palette.wound.roughness = .22
+	pigment("flax", "f3cd85")
+	pigment("honey", "cc8641")
+	pigment("nail", "e6b29a", 0, .51)
+	pigment("silverhair", "d9e3f0", 0, .46)
+	pigment("ruby", "b32732", 0, .32, .35)
+	pigment("silver", "bbcddd", .6, .25)
+	var library = preload("res://art/wardrobe.glb").instantiate()
+	for obj in library.find_children("*", "MeshInstance3D", true, false):
+		var keys = String(obj.name).split("__")
+		if not forms.has(keys[0]):
+			forms[keys[0]] = []
+		forms[keys[0]].append([obj.mesh, keys[1]])
+	library.free()
+	weather()
+
+
+func wear(parent, key, skin):
+	for data in forms[key]:
+		var part = MeshInstance3D.new()
+		part.name = key + "_" + data[1]
+		part.mesh = data[0]
+		part.material_override = palette[skin if data[1] == "skin" else data[1]]
+		part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		parent.add_child(part)
 
 
 func pigment(key, hex, metal = 0.0, rough = .78, glow = 0.0):
@@ -165,7 +202,40 @@ func flush():
 			many.set_instance_transform(i, group[2][i])
 		var node = MultiMeshInstance3D.new()
 		node.multimesh = many
+		if group[0] == "pantile":
+			node.visibility_range_end = 57.0
+			node.visibility_range_end_margin = 4.0
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.material_override = palette[group[1]]
 		node.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		level.add_child(node)
 	groups.clear()
+
+
+func weather():
+	for key in ["pave", "lime", "brick", "pier", "stucco", "redwall"]:
+		var original = palette[key]
+		var material = ShaderMaterial.new()
+		material.shader = preload("res://shaders/masonry.gdshader")
+		material.set_shader_parameter("tint", original.albedo_color)
+		material.set_shader_parameter("stone", original.albedo_texture)
+		material.set_shader_parameter("relief", original.normal_texture)
+		material.set_shader_parameter("grain", original.roughness_texture)
+		material.set_shader_parameter("deposits", preload("res://art/stone_mask.png"))
+		material.set_shader_parameter("road", key == "pave")
+		material.set_shader_parameter("repetition", original.uv1_scale.x)
+		palette[key] = material
+	# A shallow curved clay pantile, baked once and repeated by MultiMesh.
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 5:
+		for pair in [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]:
+			var u = (i + pair[0]) * .2
+			var v = float(pair[1])
+			st.set_uv(Vector2(u, v))
+			st.set_normal(Vector3(-.43 * cos(u * PI), 1., -.095).normalized())
+			st.add_vertex(Vector3(u - .5, .19 * sin(u * PI) + .061 * v, v - .5))
+	st.generate_tangents()
+	shapes.pantile = st.commit()
+	for material in ["tile", "slate"]:
+		palette[material].cull_mode = BaseMaterial3D.CULL_DISABLED

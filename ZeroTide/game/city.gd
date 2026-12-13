@@ -32,6 +32,7 @@ func _init(kit):
 	wharf()
 	warehouse()
 	dressing()
+	east_quarter()
 	k.flush()
 
 
@@ -66,6 +67,7 @@ func house(p, w, d, floors, yaw, poor = false):
 	var rot = Vector3(0, yaw, 0)
 	var base = p + front * d * .5
 	var roof = "tile" if rng.randf() > .5 and not poor else "slate"
+	ornaments(p, w, d, h, yaw, poor, roof)
 	k.box(skin, p + Vector3.UP * h * .5, Vector3(w, h, d), true, rot)
 	k.box("pier", p + Vector3.UP * .34, Vector3(w + .16, .68, d + .16), false, rot)
 	for s in [-1, 1]:
@@ -253,7 +255,15 @@ func plaza():
 		for i in 6:
 			house(Vector3(s * 33, 0, -16 + i * 9), 8.95, 9, rng.randi_range(3, 5), -s * PI / 2)
 		for i in 3:
-			house(Vector3(s * (9 + i * 9), 0, -25), 8.95, 8, rng.randi_range(3, 5), 0)
+			var floors = rng.randi_range(3, 5)
+			if not (s == 1 and i == 1):
+				house(Vector3(s * (9 + i * 9), 0, -25), 8.95, 8, floors, 0)
+			else:
+				# Consume the original facade variations so the rest of the city stays fixed.
+				rng.randi()
+				rng.randf()
+				for q in range(floors * 3 - 1):
+					rng.randf()
 			house(Vector3(s * (5 + i * 10), 0, 36), 9.9, 9, 4, PI)
 		for i in 4:
 			stall(
@@ -425,7 +435,7 @@ func wharf():
 				[0, PI * .5, PI, -PI * .5][rng.randi() % 4],
 				true
 			)
-			if row % 2:
+			if row % 2 and not (x == 11 and z == -88):
 				crate(pos + Vector3(4.55, 0, 3.32))
 	for i in 4:
 		var z = -101 - 10 * i
@@ -634,3 +644,133 @@ func dressing():
 		fire.distance_fade_length = 7
 		k.level.add_child(fire)
 		lights.append(fire)
+
+
+# No extra scenes or streaming gates: both routes share the same world and clock.
+func east_quarter():
+	var rowseed = rng.state
+	rng.seed = 22910
+	for z in [-33, -42, -51, -60, -69]:
+		if z != -51:
+			house(Vector3(26.8, 0, z), 8.83, 8.94, 3 if z > -55 else 2, -PI / 2, z < -51)
+		house(Vector3(48.4, 0, z), 8.76, 8.2, 3, -PI / 2, z < -51)
+	for z in [-32, -70]:
+		for x in [35., 41.]:
+			house(Vector3(x, 0, z), 6.48, 7.36, 3 if z == -32 else 2, 0 if z == -70 else PI, z == -70)
+	# Colonnaded entry to the dyers' courtyard.
+	for x in [13.66, 22.26]:
+		for z in [-22, -28]:
+			k.put("post", "lime", Vector3(x, 2.4, z), Vector3(.68, 4.8, .68), Vector3.ZERO, true)
+			for y in [.21, 4.63]:
+				k.put("oct", "pier", Vector3(x, y, z), Vector3(1.05, .42, 1.05))
+	k.box("timber", Vector3(18, 5., -25), Vector3(10.2, .43, 7.8), true)
+	k.box("stucco", Vector3(18, 6.86, -25), Vector3(9.56, 3.55, 7.8))
+	k.box("tile", Vector3(18, 8.8, -25), Vector3(10.2, .38, 8.42))
+	for i in [-1, 0, 1]:
+		k.box("glass", Vector3(18 + i * 2.7, 6.94, -21.03), Vector3(1.29, 1.86, .19))
+		k.box("gold", Vector3(18 + i * 2.7, 6.94, -20.92), Vector3(.072, 1.85, .04))
+	signboard(Vector3(18, 4.84, -20.91), "К Р А С И Л Ь Н И", 5.2)
+	signboard(Vector3(18, 4.78, -29.06), "П Л О Щ А Д Ь", 5.2, PI)
+	for z in [-33., -42., -60., -66.]:
+		lamp(Vector3(21.54, 0, z))
+		crate(Vector3(12.81, 0, z))
+		pennants(Vector3(11.9, 7.5, z), Vector3(22.33, 7.63, z), 11)
+	for j in 3:
+		var z = -39 - j * 10
+		pennants(Vector3(28., 8, z), Vector3(44., 7, z), 17)
+		# Dye vats with a raised copper lip and suspended drying cloth.
+		for x in [32., 42.]:
+			k.put("post", "umber", Vector3(x, .655, z), Vector3(2.57, 1.31, 2.57), Vector3.ZERO, true)
+			k.put("ring", "gold", Vector3(x, 1.33, z), Vector3(2.67, 1.5, 2.67))
+			k.put("post", ["rust", "teal", "iris"][j], Vector3(x, 1.32, z), Vector3(2.37, .032, 2.37))
+			for i in 4:
+				k.box(
+					["teal", "rust", "iris", "cream"][(i + j) % 4],
+					Vector3(x + i * .62 - 1, 4.15, z),
+					Vector3(.589, 3.31, .064),
+					false,
+					Vector3(.075, .03, .044 * i)
+				)
+	stall(Vector3(42, 0, -45), -PI / 2, "iris")
+	stall(Vector3(33, 0, -64), 0, "rust")
+	mist(Vector3(18, 1., -51), Vector3(16, 6.5, 44))
+	bridge(17, -61, 11.3)
+	signboard(Vector3(17, 2.86, -59.85), "Д О К И", 3.38)
+	lamp(Vector3(31.3, 0, -46.5))
+	lamp(Vector3(41, 0, -54))
+	rng.state = rowseed
+
+
+func ornaments(p, w, d, h, yaw, poor, roof):
+	var front = Vector3(sin(yaw), 0, cos(yaw))
+	var right = Vector3(cos(yaw), 0, -sin(yaw))
+	var base = p + front * d * .5
+	var rot = Vector3(0, yaw, 0)
+	var number = absi(roundi(p.x * 87 + p.z * 39))
+	if not poor or absf(p.x - 16) < 20:
+		var count_x = maxi(1, int((w + .56) / .465))
+		var count_z = maxi(1, int(d * .62 / .57))
+		var width = (w + .56) / count_x
+		var deep = d * .62 / count_z
+		for s in [-1, 1]:
+			var slope = Basis.from_euler(Vector3(.458, yaw + (PI if s < 0 else 0.), 0))
+			var center = p + front * s * d * .245 + Vector3.UP * (h + d * .118)
+			for row in count_z:
+				for col in count_x:
+					var offset = Vector3(
+						(col + .5 - count_x * .5) * width, .121, (row + .5 - count_z * .5) * deep
+					)
+					k.put(
+						"pantile",
+						roof,
+						center + slope * offset,
+						Vector3(width * 1.007, .39, deep * 1.079),
+						slope.get_euler()
+					)
+	if h > 6. and (not poor or number % 3 == 0):
+		var mid = base + Vector3.UP * 3.47 + front * .745
+		var span = minf(w * .57, 4.66)
+		k.box("timber", mid, Vector3(span, .172, 1.56), false, rot)
+		k.box("umber", mid + front * .721 + Vector3.UP * .96, Vector3(span, .112, .115), false, rot)
+		for s in [-1, 1]:
+			var end = mid + right * s * (span * .5 - .073)
+			k.beam("umber", end + front * .61, end - front * .71 - Vector3.UP * 1.24, .149)
+			k.box("timber", end + Vector3.UP * .959, Vector3(.092, .11, 1.48), false, rot)
+			for j in 4:
+				k.box(
+					"iron",
+					end + front * (j * .44 - .63) + Vector3.UP * .48,
+					Vector3(.054, .95, .054),
+					false,
+					rot
+				)
+			k.put(
+				"taper",
+				"tile",
+				end + front * .56 + Vector3.UP * 1.17,
+				Vector3(.426, .36, .426),
+				Vector3(PI, 0, 0)
+			)
+			for j in 4:
+				k.put(
+					"orb",
+					"ivy" if j % 2 else "leaf",
+					end + front * (.59 + j * .093) + Vector3.UP * (1.46 - j * .14),
+					Vector3(.351, .35, .331)
+				)
+		for j in 14:
+			var rail = mid + front * .725 + right * (j / 13. - .5) * (span - .12)
+			k.box("iron", rail + Vector3.UP * .51, Vector3(.054, .96, .054), false, rot)
+			k.put("orb", "gold", rail + Vector3.UP * .91, Vector3.ONE * .121)
+		if number % 2 == 0:
+			k.box(
+				"teal" if number % 4 else "rust",
+				mid + front * .812 + Vector3.UP * .386,
+				Vector3(1.193, 1.29, .061),
+				false,
+				rot
+			)
+	if absf(p.x) < 36. and p.z > -78. and not poor and number % 3 == 1:
+		var pos = base + front * .22 + Vector3.UP * 2.83
+		var names = ["ПЕКАРНЯ", "ПРЯНОСТИ", "СУКНО", "ЛАВКА СОЛИ", "СТЕКЛО", "МЁД И ВИНО"]
+		signboard(pos, names[number % names.size()], 3.32, yaw)

@@ -59,103 +59,255 @@ func bar(p, w, progress, tint):
 		stroke(p + Vector2((i + 1) * w / 4, 0), p + Vector2((i + 1) * w / 4, 5), INK, 1.)
 
 
+# The diagnostic silhouette is drawn in anatomical regions. Positions, long
+# bones and rib arcs share the same local coordinates at every screen size.
+const HEAD = [
+	[0, -101],
+	[10, -98],
+	[14, -90],
+	[13, -79],
+	[8, -71],
+	[0, -68],
+	[-8, -71],
+	[-13, -79],
+	[-14, -90],
+	[-10, -98]
+]
+const CHEST = [
+	[-6, -72],
+	[-9, -65],
+	[-24, -60],
+	[-23, -48],
+	[-18, -35],
+	[-15, -19],
+	[-20, -7],
+	[-18, 1],
+	[-9, 7],
+	[0, 9],
+	[9, 7],
+	[18, 1],
+	[20, -7],
+	[15, -19],
+	[18, -35],
+	[23, -48],
+	[24, -60],
+	[9, -65],
+	[6, -72]
+]
+const ARM = [
+	[21, -60],
+	[29, -59],
+	[34, -49],
+	[37, -29],
+	[42, -17],
+	[45, -4],
+	[50, 3],
+	[50, 12],
+	[46, 17],
+	[43, 15],
+	[41, 7],
+	[38, 9],
+	[38, -1],
+	[29, -17],
+	[28, -27],
+	[23, -38],
+	[20, -51]
+]
+const LEG = [
+	[2, 6],
+	[12, 3],
+	[19, -3],
+	[22, 14],
+	[18, 40],
+	[19, 54],
+	[16, 73],
+	[16, 88],
+	[23, 96],
+	[21, 100],
+	[9, 99],
+	[8, 89],
+	[7, 72],
+	[5, 55],
+	[7, 43],
+	[3, 29]
+]
+const ALERT = Color("f6d350")
+const XRAY = Color("a7dedc")
+
+
+func region_color(id):
+	if id in game.gone:
+		return Color("16222a")
+	if id in game.bleed:
+		return CRIMSON
+	if id in game.broken:
+		return ALERT
+	return XRAY
+
+
+func contour(center, points, side):
+	var result = PackedVector2Array()
+	for q in points:
+		result.append(Vector2(q[0] * side, q[1]) + center)
+	# Two corner-cutting passes preserve the silhouette while rounding joints.
+	for pass_id in 2:
+		var next = PackedVector2Array()
+		for j in result.size():
+			var a = result[j]
+			var b = result[(j + 1) % result.size()]
+			next.append(a.lerp(b, .25))
+			next.append(a.lerp(b, .75))
+		result = next
+	return result
+
+
+func region(center, id, points, side = 1):
+	var path = contour(center, points, side)
+	var col = region_color(id)
+	var alarm = id in game.bleed or id in game.broken
+	var pulse = .56 + .11 * sin(game.tick * .175) if alarm else .13
+	draw_colored_polygon(path, Color(col, .9 if id in game.gone else pulse))
+	path.append(path[0])
+	if alarm and not id in game.gone:
+		draw_polyline(path, Color(col, .17), 7., true)
+	draw_polyline(path, Color(CRIMSON if id in game.gone else col, .5 if not alarm else .86), 1.25, true)
+
+
+func bone_line(a, b, shade, width = 2.):
+	stroke(a, b, Color(shade, .21), width + 2.6)
+	stroke(a, b, Color(shade, .86), width)
+	for end in [a, b]:
+		draw_circle(end, width * .86, Color(shade, .74), true, -1, true)
+
+
 func body(p):
-	for id in ["head", "chest", "left", "right", "leg_l", "leg_r"]:
-		var shape_points = []
-		var pt = Vector2.ZERO
-		var m = -1 if id in ["left", "leg_l"] else 1
-		var color = Color("d9dfd9") if not id in game.gone else Color("010407")
-		match id:
-			"head":
-				draw_circle(p + Vector2(0, -62), 10., color, true, -1, true)
-				pt = Vector2(0, -62)
-			"chest":
-				shape_points = [
-					[-6, -52],
-					[-7, -48],
-					[-18, -44],
-					[-15, -24],
-					[-11, -10],
-					[-14, 1],
-					[0, 6],
-					[14, 1],
-					[11, -10],
-					[15, -24],
-					[18, -44],
-					[7, -48],
-					[6, -52]
-				]
-				pt = Vector2(0, -31)
-			"left", "right":
-				shape_points = [
-					[20, -44],
-					[26, -40],
-					[29, -16],
-					[35, 4],
-					[33, 14],
-					[28, 11],
-					[26, 2],
-					[20, -13],
-					[17, -26]
-				]
-				pt = Vector2(24, -19)
-			_:
-				shape_points = [
-					[2, 8],
-					[14, 4],
-					[16, 21],
-					[14, 38],
-					[16, 52],
-					[14, 70],
-					[18, 76],
-					[8, 76],
-					[5, 53],
-					[6, 37],
-					[2, 22]
-				]
-				pt = Vector2(10, 32)
-		var points = PackedVector2Array()
-		for q in shape_points:
-			points.append(p + Vector2(m * q[0], q[1]))
-		if points.size() > 2:
-			draw_colored_polygon(points, color)
-		pt.x *= m
-		if id in game.broken:
-			diamond(p + pt + Vector2(0, -10), 6, AMBER, true)
-		if id in game.bleed:
-			draw_circle(p + pt, 10 + sin(game.tick * .16) * 3, Color("ec3d3f60"), true, -1, true)
-			draw_circle(p + pt, 5., CRIMSON, true, -1, true)
-		if id in game.gone:
-			stroke(p + pt - Vector2(5, 5), p + pt + Vector2(5, 5), CRIMSON, 2)
-			stroke(p + pt - Vector2(5, -5), p + pt + Vector2(5, -5), CRIMSON, 2)
+	region(p, "head", HEAD)
+	region(p, "chest", CHEST)
+	if not "head" in game.gone:
+		draw_arc(p + Vector2(0, -88), 9.2, PI * .93, PI * 2.08, 18, Color(XRAY, .54), 2., true)
+		for s in [-1, 1]:
+			draw_circle(p + Vector2(4.7 * s, -84), 3.12, Color("193342cf"), true, -1, true)
+		stroke(p + Vector2(-5, -76), p + Vector2(5, -76), Color(XRAY, .67), 1.6)
+	for j in 17:
+		draw_rect(Rect2(p + Vector2(-1.85, j * 4 - 68), Vector2(3.7, 3)), Color(XRAY, .64))
+	for s in [-1, 1]:
+		var arm = "left" if s < 0 else "right"
+		var leg = "leg_l" if s < 0 else "leg_r"
+		region(p, arm, ARM, s)
+		region(p, leg, LEG, s)
+		bone_line(p + Vector2(2 * s, -57), p + Vector2(20 * s, -55), XRAY, 1.45)
+		for i in 6:
+			var start = p + Vector2(2 * s, -53 + i * 4)
+			var end = start + Vector2((15 - i * .5) * s, 4)
+			var rib = PackedVector2Array()
+			for j in 12:
+				var u = j / 11.
+				rib.append(start.lerp(end, u) + Vector2(0, -sin(PI * u) * 3.2))
+			draw_polyline(rib, Color(XRAY, .63), 1.46, true)
+		var hip = p + Vector2(11 * s, 1)
+		bone_line(p + Vector2(0, -7), p + Vector2(13 * s, -12), XRAY, 2.1)
+		bone_line(p + Vector2(13 * s, -12), hip, XRAY, 3.8)
+		if not arm in game.gone:
+			var elbow = p + Vector2(32 * s, -27)
+			var wrist = p + Vector2(42 * s, -1)
+			bone_line(p + Vector2(27 * s, -53), elbow, XRAY, 2.66)
+			for offset in [-1.6, 1.6]:
+				bone_line(elbow + Vector2(offset, 3), wrist + Vector2(offset, 0), XRAY, 1.25)
+			for i in 4:
+				stroke(
+					wrist + Vector2(s * (i - 1), 2),
+					wrist + Vector2(s * (2 * i - 1), 12 + sin(i) * 2),
+					Color(XRAY, .71),
+					1.
+				)
+			if arm in game.broken:
+				diamond(elbow, 5., ALERT, true)
+		else:
+			stroke(p + Vector2(22 * s, -45), p + Vector2(34 * s, -52), CRIMSON, 2.4)
+		if not leg in game.gone:
+			var knee = p + Vector2(12 * s, 42)
+			var ankle = p + Vector2(12 * s, 87)
+			bone_line(hip + Vector2(0, 4), knee - Vector2(0, 4), XRAY, 3.7)
+			draw_circle(knee, 3.54, Color(IVORY, .67), true, -1, true)
+			bone_line(knee + Vector2(-s, 5), ankle, XRAY, 2.75)
+			bone_line(knee + Vector2(s * 5, 6), ankle + Vector2(s * 2, 0), XRAY, 1.24)
+			bone_line(ankle + Vector2(0, 3), ankle + Vector2(s * 6, 9), XRAY, 2.)
+			if leg in game.broken:
+				diamond(knee, 5.3, ALERT, true)
+		else:
+			stroke(p + Vector2(4 * s, 13), p + Vector2(20 * s, 6), CRIMSON, 2.4)
+	var heart = p + Vector2(6, -41)
+	draw_circle(heart, 3.2 + maxf(0., sin(game.tick * .15)) * 1.45, Color(CRIMSON, .85), true, -1, true)
 
 
 func condition():
-	var p = Vector2(46, size.y - 215)
-	plate(Rect2(p, Vector2(343, 175)))
-	body(p + Vector2(57, 85))
-	stroke(p + Vector2(103, 21), p + Vector2(103, 153), Color("ffffff33"), 1)
-	label_at(p + Vector2(127, 34), "ЗДОРОВЬЕ", 15, GOLD)
-	label_at(p + Vector2(318, 36), str(ceili(game.hp)), 26, IVORY, 1, true)
-	bar(p + Vector2(127, 49), 191, game.hp * .01, CRIMSON if game.bleed.size() else IVORY)
-	label_at(p + Vector2(127, 84), "ВЫНОСЛИВОСТЬ", 15, FADE)
-	bar(p + Vector2(127, 96), 191, game.stamina * .01, SEAGLASS)
-	if game.guard_ticks > 0:
-		bar(p + Vector2(127, 106), 191, 1. - game.guard_ticks / 57., GOLD)
-	var state = "Бинты    %d    [ B ]" % game.bandages
-	var color = IVORY
-	if game.hold_bandage > 0:
-		state = "Перевязка…"
-		color = SEAGLASS
-	elif game.bleed.size() > 0:
-		state = "Кровотечение  ·  B  × %d" % game.bandages
-		color = CRIMSON
-	elif game.broken.size() > 0:
-		state = "Перелом   /   Бинты  × %d" % game.bandages
-		color = AMBER
-	label_at(p + Vector2(127, 141), state, 16, color)
+	var p = Vector2(39, size.y - 274)
+	var active = game.bleed.size() > 0
+	var fracture = game.broken.size() > 0
+	var accent = CRIMSON if active else (ALERT if fracture else SEAGLASS)
+	draw_rect(Rect2(p, Vector2(354, 237)), Color("06151ed4"))
+	stroke(p, p + Vector2(354, 0), Color(accent, .63))
+	stroke(p + Vector2(0, 237), p + Vector2(354, 237), Color(accent, .25))
+	var center = p + Vector2(70, 118)
+	for i in range(-10, 11):
+		var y = i * 10
+		for s in [-1, 1]:
+			stroke(
+				center + Vector2(59 * s, y),
+				center + Vector2((54 if i % 5 == 0 else 56) * s, y),
+				Color(XRAY, .31),
+				1.
+			)
+	body(center)
+	var col = p + Vector2(142, 0)
+	label_at(col + Vector2(0, 30), "СОСТОЯНИЕ", 14, FADE)
+	var msg = "Стабильно"
 	if game.crawling():
-		label_at(p - Vector2(0, 14), "Только ползком", 18, AMBER)
+		msg = "Только ползком"
+	elif game.gone.size():
+		msg = "Потеря конечности"
+	elif fracture:
+		msg = "Перелом"
+	if active:
+		msg = "Кровотечение"
+	label_at(col + Vector2(0, 62), msg, 18, accent, 0, true)
+	label_at(col + Vector2(0, 91), "%d%%" % ceili(game.hp), 21, IVORY)
+	var wave = PackedVector2Array()
+	for i in 105:
+		var f = fposmod(i * .011 - game.tick * (.017 if active else .011), 1.)
+		var displacement = (
+			-3. * exp(-pow((f - .28) * 31., 2))
+			+ 5. * exp(-pow((f - .39) * 42., 2))
+			- 13. * exp(-pow((f - .45) * 40., 2))
+			+ 5. * exp(-pow((f - .5) * 43., 2))
+		)
+		wave.append(col + Vector2(85 + i, 84 + displacement))
+	draw_polyline(wave, Color(accent, .9), 1.65, true)
+	label_at(col + Vector2(0, 119), "ВЫНОСЛИВОСТЬ", 13, FADE)
+	bar(col + Vector2(0, 130), 190, game.stamina * .01, SEAGLASS)
+	if game.guard_ticks > 0:
+		bar(col + Vector2(0, 137), 190, 1. - game.guard_ticks / 57., GOLD)
+	stroke(col + Vector2(0, 151), col + Vector2(190, 151), Color(XRAY, .27), 1.)
+	var aid = IVORY if game.bandages else CRIMSON
+	var hot = active and game.bandages > 0 and game.free_hand() != ""
+	var key = col + Vector2(0, 164)
+	draw_rect(Rect2(key, Vector2(35, 32)), Color(CRIMSON, .23) if hot else Color(XRAY, .11))
+	draw_rect(Rect2(key, Vector2(35, 32)), CRIMSON if hot else FADE, false, 1.)
+	label_at(key + Vector2(17, 23), "B", 18, IVORY, .5)
+	label_at(key + Vector2(49, 23), "Бинты", 17, aid)
+	label_at(key + Vector2(188, 24), "%d / 3" % game.bandages, 19, aid, 1.)
+	var action = "Кровь не идёт"
+	if not game.bandages:
+		action = "Запас исчерпан"
+	elif game.free_hand() == "":
+		action = "Руки недоступны"
+	elif game.hold_bandage:
+		action = "Перевязка  %d%%" % roundi(100. * (1. - game.hold_bandage / 69.))
+	elif game.pending_aid:
+		action = "Готовлю бинт…"
+	elif active:
+		action = "Нажми B для перевязки"
+	label_at(key + Vector2(0, 56), action, 15, GOLD if game.hold_bandage else (CRIMSON if hot else FADE))
 
 
 func compass():
@@ -255,7 +407,7 @@ func settings():
 		FADE
 	)
 	label_at(
-		p + Vector2(48, 523), "B  Бинт       Красная точка  Кровь       Оранжевый ромб  Перелом", 17, FADE
+		p + Vector2(48, 523), "B  Бинт       Красная зона  Кровотечение       Жёлтая зона  Перелом", 17, FADE
 	)
 	button(7, Rect2(p + Vector2(48, 578), Vector2(300, 54)), "Продолжить    ESC", true)
 	button(8, Rect2(p + Vector2(363, 578), Vector2(220, 54)), "Новая петля")
@@ -318,11 +470,12 @@ func _draw():
 		label_at(mid + Vector2(0, 81), "Вода отступила. На этот раз доки уцелели.", 24, SEAGLASS, .5)
 		label_at(mid + Vector2(0, 170), "R   Новая петля          ESC   Меню", 18, FADE, .5)
 	elif game.death:
-		var alpha = smoothstep(143., 70., float(game.death))
-		draw_rect(Rect2(Vector2.ZERO, size), Color(.033, .009, .021, alpha * .85))
-		label_at(mid - Vector2(0, 61), "П Е Т Л Я    %02d" % game.loop, 18, GOLD, .5)
-		label_at(mid + Vector2(0, 14), game.reason, 54, IVORY, .5, true)
-		label_at(mid + Vector2(0, 69), "Время отступает", 22, FADE, .5)
+		if game.film.darkness:
+			draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
+		else:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(.41, .002, .013, .14 * game.film.red))
+	elif game.film.waking:
+		eyelids(game.film.aperture())
 	else:
 		compass()
 		condition()
@@ -331,3 +484,21 @@ func _draw():
 		draw_circle(mid, 2.4, IVORY, true, -1, true)
 		if game.hold_bandage > 0:
 			draw_arc(mid, 29, -PI * .5, TAU * (1. - game.hold_bandage / 69.) - PI * .5, 48, SEAGLASS, 4, true)
+
+
+func eyelids(openness):
+	# A curved, slightly asymmetric opening, followed by a short reflex blink.
+	for side in [-1, 1]:
+		var edge = -size.y if side < 0 else size.y * 2.
+		var lid = PackedVector2Array([Vector2(0, edge)])
+		for j in 65:
+			var u = j / 64.
+			var dy = openness * (.65 - .12 * pow(2. * u - 1., 2))
+			lid.append(Vector2(u * size.x, (.5 + side * dy) * size.y))
+		lid.append(Vector2(size.x, edge))
+		draw_colored_polygon(lid, Color.BLACK)
+		for j in 5:
+			var shadow = PackedVector2Array()
+			for i in range(1, 66):
+				shadow.append(lid[i] - Vector2(0., side * j * 3.))
+			draw_polyline(shadow, Color(0, 0, 0, .4 - .07 * j), 6., true)

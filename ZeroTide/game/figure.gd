@@ -9,6 +9,7 @@ var knees = {}
 var bag
 var k
 var role
+var costume = ""
 var jacket
 var skin
 var trim
@@ -35,9 +36,9 @@ func _init(parent, kit, identity, style = 0):
 	root.name = role
 	root.add_child(body)
 	var designs = {
-		"Яр": ["sea", "amber", "skin3", "tar"],
+		"Яр": ["track", "flint", "skin3", "tar"],
 		"Ива": ["moss", "cream", "skin", "copper"],
-		"Лада": ["indigo", "gold", "skin2", "tar"],
+		"Лада": ["pearl", "gold", "skin2", "silverhair"],
 		"Горн": ["timber", "red", "skin", "salt"],
 		"Звонарь": ["coal", "gold", "skin2", "night"],
 		"Страж": ["red", "iron", "skin", "tar"],
@@ -56,27 +57,27 @@ func _init(parent, kit, identity, style = 0):
 	hair = look[3]
 	var torso = bone(body, Vector3(0, 1.22, 0))
 	segments.chest = torso
-	mesh(torso, "taper", jacket, Vector3(0, .026, 0), Vector3(.491, .522, .306), Vector3(PI, 0, 0))
-	mesh(torso, "orb", jacket, Vector3(0, .195, 0), Vector3(.566, .19, .317))
-	mesh(torso, "taper", jacket, Vector3(0, -.254, 0), Vector3(.477, .254, .336))
-	mesh(torso, "post", "tar", Vector3(0, -.183, 0), Vector3(.451, .09, .34))
-	mesh(torso, "box", "gold", Vector3(0, -.18, -.171), Vector3(.097, .066, .028))
-	mesh(torso, "post", skin, Vector3(0, .313, 0), Vector3(.17, .198, .16))
-	mesh(torso, "post", trim, Vector3(0, .262, 0), Vector3(.335, .09, .319))
-	mesh(torso, "box", trim, Vector3(.023, .055, -.158), Vector3(.038, .394, .021), Vector3(0, 0, -.32))
-	for i in 3:
-		mesh(torso, "orb", "gold", Vector3(-.048, .115 - i * .087, -.151), Vector3.ONE * .023)
-	if identity in ["Горн", "Лада", "Звонарь", "Ива"]:
-		scarf = bone(torso, Vector3(0, .21, .115))
-		mesh(
-			scarf,
-			"taper",
-			jacket if role != "Ива" else "amber",
-			Vector3(0, -.404, .122),
-			Vector3(.64, .99, .14),
-			Vector3(-.21, 0, 0)
-		)
-		mesh(scarf, "box", trim, Vector3(0, -.86, .22), Vector3(.53, .055, .15))
+	costume = {"Яр": "runner", "Ива": "scout", "Лада": "warden", "Звонарь": "keeper"}.get(role, "")
+	if costume != "":
+		k.wear(torso, costume + "Chest", skin)
+		if costume in ["warden", "keeper"]:
+			scarf = bone(torso, Vector3(0, .21, .115))
+			k.wear(scarf, costume + "Cape", skin)
+	else:
+		mesh(torso, "taper", jacket, Vector3(0, .026, 0), Vector3(.491, .522, .306), Vector3(PI, 0, 0))
+		mesh(torso, "orb", jacket, Vector3(0, .195, 0), Vector3(.566, .19, .317))
+		mesh(torso, "taper", jacket, Vector3(0, -.254, 0), Vector3(.477, .254, .336))
+		mesh(torso, "post", "tar", Vector3(0, -.183, 0), Vector3(.451, .09, .34))
+		mesh(torso, "box", "gold", Vector3(0, -.18, -.171), Vector3(.097, .066, .028))
+		mesh(torso, "post", skin, Vector3(0, .313, 0), Vector3(.17, .198, .16))
+		mesh(torso, "post", trim, Vector3(0, .262, 0), Vector3(.335, .09, .319))
+		mesh(torso, "box", trim, Vector3(.023, .055, -.158), Vector3(.038, .394, .021), Vector3(0, 0, -.32))
+		for i in 3:
+			mesh(torso, "orb", "gold", Vector3(-.048, .115 - i * .087, -.151), Vector3.ONE * .023)
+		if identity == "Горн":
+			scarf = bone(torso, Vector3(0, .21, .115))
+			mesh(scarf, "taper", jacket, Vector3(0, -.404, .122), Vector3(.64, .99, .14), Vector3(-.21, 0, 0))
+			mesh(scarf, "box", trim, Vector3(0, -.86, .22), Vector3(.53, .055, .15))
 	face()
 	for i in 4:
 		make_limb(i)
@@ -113,6 +114,9 @@ func _init(parent, kit, identity, style = 0):
 func face():
 	var head = bone(body, Vector3(0, 1.68, -.016))
 	segments.head = head
+	if costume in ["scout", "warden"]:
+		k.wear(head, costume + "Head", skin)
+		return
 	mesh(head, "orb", skin, Vector3.ZERO, Vector3(.286, .356, .303))
 	mesh(head, "orb", skin, Vector3(0, -.073, -.032), Vector3(.224, .201, .226))
 	mesh(head, "taper", skin, Vector3(0, -.04, -.15), Vector3(.045, .073, .042))
@@ -144,21 +148,6 @@ func face():
 	elif role == "Страж":
 		mesh(head, "post", "red", Vector3(0, -.098, 0), Vector3(.324, .11, .342))
 		mesh(head, "orb", "iron", Vector3(0, .123, 0), Vector3(.364, .212, .374))
-	elif role == "Ива":
-		mesh(head, "orb", "copper", Vector3(.098, .145, .081), Vector3(.206, .22, .21))
-		mesh(head, "ring", "gold", Vector3(.15, -.086, 0), Vector3.ONE * .079, Vector3(PI * .5, 0, 0))
-	elif role == "Лада":
-		mesh(head, "post", "indigo", Vector3(0, .146, 0), Vector3(.431, .05, .403))
-		mesh(head, "taper", "indigo", Vector3(0, .2, 0), Vector3(.354, .113, .313))
-		for s in [-1, 1]:
-			for i in 7:
-				mesh(
-					head,
-					"orb",
-					"tar",
-					Vector3(s * .148, -.025 - i * .048, .07),
-					Vector3.ONE * (.098 - .005 * i)
-				)
 	elif role == "Яр":
 		for child in head.get_children():
 			child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -173,6 +162,21 @@ func make_limb(i):
 	segments[id] = upper
 	knees[id] = lower
 	tips[id] = tip
+	if costume != "":
+		var side = "L" if i % 2 == 0 else "R"
+		k.wear(upper, costume + ("Arm" if arm else "Thigh") + side, skin)
+		k.wear(lower, costume + ("Sleeve" if arm else "Shin") + side, skin)
+		if arm:
+			var grip = role == "Звонарь" or (role == "Яр" and i == 0)
+			k.wear(tip, ("grip" if grip else "hand") + side, skin)
+			if role == "Звонарь":
+				k.wear(tip, "crescent" + side, skin)
+		elif role == "Яр":
+			k.wear(tip, "shoe" + side, skin)
+		else:
+			mesh(tip, "orb", "tar", Vector3(0, -.039, -.062), Vector3(.159, .153, .296))
+			mesh(tip, "orb", "ink", Vector3(0, -.094, -.054), Vector3(.155, .052, .283))
+		return
 	var mat = jacket if arm else "night"
 	var length = .32 if arm else .436
 	var w = .151 if arm else .196
@@ -196,13 +200,7 @@ func make_limb(i):
 		mesh(upper, "post", trim, Vector3.DOWN * .106, Vector3(w * .999, .039, w * .97))
 		mesh(tip, "orb", skin, Vector3(0, -.041, -.015), Vector3(.089, .146, .11))
 		mesh(tip, "orb", skin, Vector3(.038 if i == 0 else -.038, -.04, -.047), Vector3(.041, .091, .042))
-		if role == "Яр":
-			for j in 4:
-				mesh(tip, "orb", skin, Vector3(0, -.106, -.061 + .027 * j), Vector3(.038, .091, .029))
-			mesh(lower, "post", "cream", Vector3.DOWN * .213, Vector3(.124, .016, .125))
-		if role == "Звонарь":
-			mesh(tip, "ring", "gold", Vector3(0, -.075, -.12), Vector3.ONE * .287, Vector3(PI / 2, 0, 0))
-			mesh(tip, "orb", "danger", Vector3(0, -.075, -.12), Vector3.ONE * .072)
+
 	else:
 		mesh(tip, "orb", "tar", Vector3(0, -.039, -.062), Vector3(.159, .153, .296))
 		mesh(tip, "box", "ink", Vector3(0, -.097, -.058), Vector3(.153, .043, .266))
@@ -248,13 +246,16 @@ func pose(
 		if attack > 0.:
 			wrist = wrist.lerp(Vector3(.224 * s, 1.45, -.688), attack)
 		solve(id, Vector3(s * .256, 1.438, 0), wrist, Vector3(s * .37, 0, .97), .32)
+		var extend = reach if id == hand else 0.
+		tips[id].rotation.x = extend * 1.35 + attack * .39 + stride * s * .095
+		tips[id].rotation.z = -s * extend * .27
 		var step = s * stride
 		var foot = Vector3(s * .115, .117 + maxf(0., s * cos(phase)) * motion * .172 - lift, step * .318)
 		if crawl:
 			foot = Vector3(s * .156, .197, s * .12 * stride)
 		solve(SLOTS[2 + i], Vector3(s * .112, .933, 0), foot, Vector3(.061 * s, 0, -1), .436)
 	if bag:
-		bag.rotation.x = sin(phase - .37) * motion * .32
+		bag.rotation.x = sin(phase - .37) * motion * .32 - tips.left.rotation.x
 		bag.visible = tips.left.visible and not crawl
 
 

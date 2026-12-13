@@ -54,6 +54,7 @@ var reach = 0
 var reach_pos = Vector3.ZERO
 var damage_lock = 0
 var death = 0
+var film = preload("res://game/relapse.gd").new()
 var boss_hits = 0
 var ambush_hits = 0
 var text = ""
@@ -75,6 +76,7 @@ var controlled_test = false
 var test_sprint = false
 var test_direction = Vector3.ZERO
 var hold_bandage = 0
+var pending_aid = false
 var sprint_lock = false
 var evade = 0
 var guard_ticks = 0
@@ -85,6 +87,10 @@ var fallen_npc = false
 func _ready():
 	kit = Kit.new(self)
 	city = City.new(kit)
+	var ground_collision = GPUParticlesCollisionBox3D.new()
+	ground_collision.position = Vector3(0, -.45, -67)
+	ground_collision.size = Vector3(174, .91, 246)
+	add_child(ground_collision)
 	marks = Traces.new(kit, self)
 	player.collision_layer = 2
 	player.collision_mask = 1 | 4
@@ -125,8 +131,25 @@ func _ready():
 
 
 func sound_setup():
+	# Preserve headroom when the pulse, impact and stereo whispers coincide.
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var limiter = AudioEffectLimiter.new()
+		limiter.ceiling_db = -1.5
+		AudioServer.add_bus_effect(0, limiter)
 	for name_id in [
-		"step", "bell", "thud", "pulse", "rustle", "rewind", "voice0", "voice1", "voice2", "voice3", "voice4"
+		"step",
+		"bell",
+		"thud",
+		"pulse",
+		"echo",
+		"breath",
+		"rustle",
+		"rewind",
+		"voice0",
+		"voice1",
+		"voice2",
+		"voice3",
+		"voice4"
 	]:
 		cues[name_id] = load("res://audio/" + name_id + ".wav")
 	for track in ["day", "dusk"]:
@@ -161,14 +184,18 @@ func taunt(n):
 	play("voice" + str(n), -1, .88)
 
 
-func start_loop():
+func start_loop(awakening = false):
 	tick = 0
+	film.clear(awakening)
+	camera.fov = 78.0
 	marks.clear()
 	for cue in get_tree().get_nodes_in_group("cue"):
 		cue.queue_free()
 	for track in waves:
 		if DisplayServer.get_name() != "headless":
 			track.play()
+	if awakening:
+		play("breath", -7)
 	hp = 100.
 	stamina = 100.
 	bandages = 3
@@ -196,6 +223,7 @@ func start_loop():
 	reason = ""
 	sprint_lock = false
 	hold_bandage = 0
+	pending_aid = false
 	death = 0
 	gait = 0.
 	shift = 0.
@@ -292,7 +320,10 @@ func free_hand():
 
 
 func bandage():
-	if hold_bandage > 0 or reach > 0:
+	if hold_bandage > 0:
+		return
+	if reach > 0 and not bleed.is_empty() and bandages > 0 and free_hand() != "":
+		pending_aid = true
 		return
 	if free_hand() == "":
 		speak("ЯР", "Я не могу удержать бинт.")
@@ -448,16 +479,18 @@ func die(cause):
 	if death or victory:
 		return
 	hp = 0
-	death = 143
+	death = film.TOTAL
 	reason = cause
 	memories["boss" if boss_hits else "lane"] = true
-	play("rewind", -3)
-	play("pulse", -1, .84)
+	film.begin(self)
 
 
 func wounds():
 	if death > 0:
 		return
+	if pending_aid and reach == 0:
+		pending_aid = false
+		bandage()
 	if hold_bandage > 0:
 		hold_bandage -= 1
 		if hold_bandage == 0 and bleed.size() > 0 and free_hand() != "":
@@ -531,8 +564,6 @@ func enemies():
 		marks.detach(actors[2], "left")
 		if inside():
 			play("thud")
-	if fallen_npc and tick < Score.BOSS_TICK + 1300 and tick % 151 == 0:
-		marks.puddle(actors[2].root.position, 2.1)
 	if not inside():
 		return
 	if tick == Score.BOSS_TICK:
@@ -576,13 +607,13 @@ func _physics_process(dt):
 		return
 	if death > 0:
 		death -= 1
-		camera.rotation.z = lerpf(camera.rotation.z, 1.39, .056)
-		camera.position.y = lerpf(camera.position.y, .236, .065)
-		if death in [92, 48]:
-			play("pulse", -3, .72)
 		if death == 0:
 			loop += 1
-			start_loop()
+			start_loop(true)
+		else:
+			film.update(self, film.TOTAL - death)
+			if not film.darkness:
+				marks.tick(tick + film.TOTAL - death)
 		return
 	tick += 1
 	pain = maxf(0., pain - dt * 1.9)
@@ -590,6 +621,7 @@ func _physics_process(dt):
 	guard_ticks = maxi(0, guard_ticks - 1)
 	speech_left = maxi(0, speech_left - 1)
 	move_player(dt)
+	film.wake_step(self)
 	schedule.update(actors, tick, player.position)
 	refresh_props()
 	marks.tick(tick)
@@ -606,8 +638,7 @@ func _physics_process(dt):
 func _process(dt):
 	if menu:
 		return
-	var warp = sin(PI * death / 143.) if death > 0 else 0.
-	rig.frame(tick / 60. - death / 60., minf(1., pain + maxf(0., .45 - hp / 170.)), warp, dt)
+	rig.frame(film.seconds if death else tick / 60., minf(1., pain + maxf(0., .45 - hp / 170.)), film, dt)
 	hud.queue_redraw()
 
 
@@ -627,9 +658,18 @@ func compass():
 		else:
 			objective = "Ударь в колокол"
 			waypoint = City.BELL
+	elif p.x > 11.8 and p.z < -15 and p.z > -87:
+		zone = "Двор красилен" if p.x > 24 else "Улица ткачей"
+		objective = "По улице ткачей к докам"
+		if p.x > 24:
+			waypoint = Vector3(18, 1.4, -51)
+		elif p.z > -63:
+			waypoint = Vector3(17, 1.4, -64)
+		else:
+			waypoint = Vector3(16.6, 1.4, -90)
 	elif p.z > -22:
 		zone = "Часовая площадь"
-		objective = "Пройди под северными часами"
+		objective = "К часам или вправо через красильни"
 		waypoint = Vector3(0, 1.3, -24.5)
 	elif p.z > -73:
 		zone = "Глухой проезд"

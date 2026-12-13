@@ -124,7 +124,7 @@ func set_sun(fraction):
 	env.fog_light_color = Color("d4ddea").lerp(Color("735574"), day)
 
 
-func frame(clock, pain, warp, delta):
+func frame(clock, pain, film, delta):
 	if DisplayServer.get_name() == "headless":
 		return
 	var view = Projection(camera.global_transform.affine_inverse())
@@ -133,7 +133,9 @@ func frame(clock, pain, warp, delta):
 		"shutter", clampf(.006 / maxf(.001, delta), .1, .78) if quality >= 2 and history else 0.
 	)
 	lens.set_shader_parameter("pain", pain)
-	lens.set_shader_parameter("relapse", warp)
+	lens.set_shader_parameter("relapse", film.red)
+	lens.set_shader_parameter("scan_tear", film.tear)
+	lens.set_shader_parameter("heartbeat", film.beat)
 	lens.set_shader_parameter("clock_time", clock)
 	last_view = view
 	history = true

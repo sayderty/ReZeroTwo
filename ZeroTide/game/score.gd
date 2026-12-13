@@ -103,19 +103,12 @@ func update(actors, tick, origin):
 			else [0.83, -.59, 1.39, 0][mini(i, 3)]
 		)
 		person.root.rotation.y = yaw
-		if person.root.visible:
-			var speed = clampf(direction.length() * 9.7, 0., 1.)
-			var attack = 0.0
-			if i >= 3 and i <= 6:
-				attack = maxf(0., 1. - minf(beat(i, tick), strike_period(i) - beat(i, tick)) / 20.)
-			person.pose(
-				tick / 60.,
-				tick * (.233 if i < 2 else .126),
-				speed,
-				0.,
-				Vector3.ZERO,
-				"right",
-				0.,
-				false,
-				attack
-			)
+		# Culling is visual only. Pose sampling and the injured merchant must never
+		# depend on which district the player is looking at.
+		var speed = clampf(direction.length() * 9.7, 0., 1.)
+		var attack = 0.0
+		if i >= 3 and i <= 6:
+			attack = maxf(0., 1. - minf(beat(i, tick), strike_period(i) - beat(i, tick)) / 20.)
+		person.pose(
+			tick / 60., tick * (.233 if i < 2 else .126), speed, 0., Vector3.ZERO, "right", 0., false, attack
+		)
