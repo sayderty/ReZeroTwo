@@ -1,0 +1,39 @@
+; Godot 4.7.2
+config_version=5
+
+[application]
+config/name="Нулевой прилив"
+config/description="Нулевой прилив • Северин"
+run/main_scene="res://Harbor.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://art/tide.svg"
+boot_splash/bg_color=Color(0.026,0.043,0.06,1)
+boot_splash/show_image=false
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/window_width_override=1440
+window/size/window_height_override=810
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/size/resizable=true
+
+[physics]
+common/physics_ticks_per_second=60
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+anti_aliasing/quality/use_taa=true
+anti_aliasing/quality/use_debanding=true
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/positional_shadow/atlas_size=4096
+anti_aliasing/quality/screen_space_aa=0
+textures/default_filters/anisotropic_filtering_level=3
+environment/ssao/quality=3
+environment/sdfgi/probe_ray_count=1
+environment/volumetric_fog/volume_size=96
+environment/volumetric_fog/volume_depth=96
+environment/glow/upscale_mode=1
